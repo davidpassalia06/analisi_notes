@@ -1,27 +1,81 @@
 # Analisi Notes
 
-Web app per appunti di Analisi 1: testo e formule LaTeX con anteprima, grafici delle funzioni, formulario, esportazione. Nessuna build, funziona offline ed è installabile.
+App web per prendere appunti di Analisi 1: testo e formule LaTeX con anteprima in tempo reale, grafici delle funzioni e verifica numerica delle uguaglianze. Non richiede account e le note restano nel browser.
 
-## Avvio in locale
+## Funzioni
 
-    python3 -m http.server 8000
+### Scrittura
+- Editor con evidenziazione della sintassi, numeri di riga e anteprima affiancata.
+- Formule in linea `$…$` e a blocco `$$…$$`, riquadri `:::` e sezioni richiudibili.
+- Completamento automatico, abbreviazioni `;nome` + Tab e formattazione delle formule.
+- Cerca e sostituisci, anche con espressioni regolari.
+- Navigazione rapida: `Alt+P` (note), `Alt+B` (recenti), `Alt+R` (sezioni).
+- Formulario di Analisi 1 consultabile, con inserimento nella nota.
 
-Poi apri <http://localhost:8000>.
+### Grafici ed esportazione
+- Clic su una formula per disegnarne il grafico.
+- Più funzioni sovrapposte, con derivata prima e seconda.
+- Esportazione di formule e grafici in PNG, copia del codice LaTeX.
+- Esportazione delle note in Markdown, backup in JSON, importazione di `.md`, `.txt`, `.tex` e `.json`.
 
-## Pubblicazione con GitHub Pages
+### Aspetto
+- Tema chiaro o scuro, ricordato tra una sessione e l'altra.
 
-1. Carica il contenuto di questa cartella nella radice di un repository.
-2. Vai in **Settings → Pages**.
-3. In **Build and deployment** scegli **Deploy from a branch**, ramo `main`, cartella `/ (root)`, e salva.
+## Verifica delle uguaglianze
 
-L'app sarà su `https://UTENTE.github.io/NOME-REPO/`.
+Passa il cursore su un blocco `$$` e premi il pulsante di verifica. Per una formula in linea usa `Alt+clic`. I segni `=` e `≈` si colorano:
 
-## Dati
+| Colore | Significato |
+|---|---|
+| Verde | uguaglianza corretta nei punti provati |
+| Rosso | errata (passa il cursore per il controesempio) |
+| Arancione | non verificabile |
 
-Le note restano nel browser (localStorage): non vengono inviate a server e non si sincronizzano tra dispositivi. Cancellando i dati del sito si perdono, quindi fai un backup periodico.
+La verifica si spegne appena modifichi il testo.
 
-## Librerie incluse (`vendor/`)
+È supportato:
+- catene di uguaglianze, anche su più righe;
+- derivate, integrali definiti, indefiniti e generalizzati;
+- limiti, serie e fattoriali;
+- funzioni definite nella nota, per esempio `f(x) = x^2`;
+- variabili `x`, `t`, `y`, `z`, `u` e cambi di variabile.
 
-- MathJax 3.2.2 (Apache-2.0)
-- math.js 12.4.2 (Apache-2.0)
-- nerdamer-prime 1.3.1 (MIT)
+Esempio di sostituzione:
+
+```latex
+$$
+t = x^2
+$$
+
+$$
+\int 2x\cos(x^2)\,dx = \int \cos t\,dt = \sin t + C = \sin(x^2) + C
+$$
+```
+
+### Limiti della verifica
+Il controllo è **numerico**, non è una dimostrazione.
+- Un'equazione (`x^2 - 4 = 0`) risulta errata, perché non è un'identità.
+- Matrici, sistemi e disuguaglianze non sono verificati.
+- Serie, limiti e integrali a convergenza lenta o oscillanti possono risultare non verificabili; vicino al confine tra convergenza e divergenza l'esito può essere sbagliato.
+- Con un cambio di variabile vengono provati solo alcuni valori, quindi errori di segno possono sfuggire.
+
+## Installazione e uso
+Apri la versione pubblicata, oppure servi la cartella in locale:
+
+```bash
+python3 -m http.server 8000
+```
+
+Poi visita `http://localhost:8000`. Dal browser puoi installarla come app e usarla offline.
+
+I dati sono salvati solo nel `localStorage` del browser: fai periodicamente un backup.
+
+## Librerie
+- [MathJax](https://www.mathjax.org/) per il rendering delle formule
+- [math.js](https://mathjs.org/) per i calcoli
+- [nerdamer-prime](https://www.npmjs.com/package/nerdamer-prime) per il calcolo simbolico
+
+Le rispettive licenze sono in `vendor/`.
+
+## Licenza
+Vedi il file [LICENSE](LICENSE).
