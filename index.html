@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Analisi Notes</title>
+<script>try{const t=localStorage.getItem("an-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 /* ==========================================================================
    TOKEN DI STILE — l'unico file da toccare per cambiare l'aspetto generale.
@@ -1025,7 +1026,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")$("#mm").hidden=true
 $("#title").oninput=e=>{const n=cur();n.title=e.target.value||"Nota senza titolo";n.t=Date.now();$("#st").textContent="…";clearTimeout(T1);T1=setTimeout(()=>{persist();list()},400)};
 $("#ed").oninput=e=>{const n=cur();n.content=window.DOC?DOC():e.target.value;n.t=Date.now();$("#st").textContent="…";clearTimeout(T1);T1=setTimeout(()=>{persist();list()},400);clearTimeout(render.t);render.t=setTimeout(render,140)};
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{$("#split").dataset.v=b.dataset.v;document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b))});
-$("#th").onclick=()=>{const r=document.documentElement,d=(r.dataset.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light"))==="dark";r.dataset.theme=d?"light":"dark";draw()};
+$("#th").onclick=()=>{const r=document.documentElement,d=(r.dataset.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light"))==="dark";r.dataset.theme=d?"light":"dark";try{localStorage.setItem("an-theme",r.dataset.theme)}catch(e){}draw()};
 
 /* ---------- files ---------- */
 const noteMd=n=>n.content;
@@ -1086,7 +1087,7 @@ function patchPv(pv,html){const tpl=document.createElement("template");tpl.inner
 function render(){if(!mjOK)return;const src=cur().content.replace(/\\\$/g,"\u0001");
   const html=src.split(/\$\$([\s\S]+?)\$\$/).map((p,i)=>i%2?'<div class="mb" data-tex="'+esc(p.trim())+'"></div>':blocks(p)).join("").replace(/(data-tex="[^"]*")|\u0001/g,(m,a)=>a||"$");
   const pv=$("#pv"),sc=pv.scrollTop;patchPv(pv,html);
-  errBar();if(window.PVFOLD)PVFOLD();pv.scrollTop=sc;
+  errBar();if(window.VER)VER();if(window.PVFOLD)PVFOLD();pv.scrollTop=sc;
   pv.querySelectorAll(".sel").forEach(e=>e.classList.remove("sel"));
   if(selTex){const f=[...pv.querySelectorAll("[data-tex]")].find(e=>e.dataset.tex===selTex);if(f)f.classList.add("sel")}}
 $("#pv").addEventListener("click",e=>{const el=e.target.closest("[data-tex]");if(el)openG(el,e.shiftKey||e.ctrlKey||e.metaKey||$("#ov").checked)});
@@ -1114,7 +1115,7 @@ function parseTeX(s){const T=tokTeX(s);let p=0,ab=0;
   const pw=(c,e)=>N(P(c,5)+"^"+(e.p>=5?e.s:"("+e.s+")"),4);
   function opStart(){const t=T[p];if(!t)return false;if(t.t==="n"||t.t==="l")return true;
     if(t.t==="o")return /^[(\[{]$/.test(t.v)||(t.v==="|"&&!ab);
-    return /^(d?frac|tfrac|sqrt|pi|lfloor|lceil|mathrm|operatorname)$/.test(t.v)||!!FN[t.v]}
+    return /^(PH|d?frac|tfrac|sqrt|pi|lfloor|lceil|mathrm|operatorname)$/.test(t.v)||!!FN[t.v]}
   function expr(){let a=term();while(is("o","+")||is("o","-")){const op=T[p++].v;a=bin(a,op,term(),1,op==="+"?1:2)}return a}
   function term(){let a=unary();for(;;){
     if(is("o","*")||is("c","cdot")||is("c","times")){p++;a=bin(a,"*",unary(),2,2)}
@@ -1144,6 +1145,7 @@ function parseTeX(s){const T=tokTeX(s);let p=0,ab=0;
     if(/^[dt]?frac$/.test(v)){const a=one(),b=one();return bin(a,"/",b,2,3)}
     if(v==="sqrt"){let n=null;if(is("o","[")){p++;n=expr();ex("o","]")}const a=one();return N(n?"nthRoot("+a.s+","+n.s+")":"sqrt("+a.s+")",5)}
     if(v==="pi")return N("pi",5);
+    if(v==="PH")return N("PH__"+one().s,5);
     if(v==="mathrm"||v==="text")return one();
     if(v==="lfloor"||v==="lceil"){const a=expr();ex("c",v==="lfloor"?"rfloor":"rceil");return N((v==="lfloor"?"floor(":"ceil(")+a.s+")",5)}
     let nm=FN[v];
@@ -1632,8 +1634,15 @@ function hmath(m){return m.replace(/(\\(?:text|textrm|textit|textbf|mbox|operato
   if(br)return sp("tr",br);if(pr)return sp("tp",pr);return sp("to",op)})}
 function hText(t){return t.split("\n").map(l=>/^(#{1,3}\s|:::)/.test(l)?sp("th",l):l.split(/(\$[^$\n]+?\$)/).map((p,i)=>i%2?sp("td","$")+hmath(p.slice(1,-1))+sp("td","$"):esc(p)).join("")).join("\n")}
 function hilite(src){return src.replace(/\\\$/g,"\u0001").split(/(\$\$[\s\S]*?(?:\$\$|$))/).map((p,i)=>{if(!(i%2))return hText(p);const c=p.length>=4&&p.endsWith("$$");return sp("td","$$")+hmath(c?p.slice(2,-2):p.slice(2))+(c?sp("td","$$"):"")}).join("").replace(/\u0001/g,"\\$")}
-function paint(){const t=$("#ed"),h=$("#hl"),v=typeof NVG==="function"?NVG(t):t.value;h.innerHTML=(window.FOLDED?NVH():hilite(v))+(v.endsWith("\n")?" ":"");document.documentElement.style.setProperty("--sbw",(t.offsetWidth-t.clientWidth)+"px");h.scrollTop=t.scrollTop;bmPaint();fPaint()}
-$("#ed").addEventListener("input",paint);$("#ed").addEventListener("scroll",()=>{$("#hl").scrollTop=$("#ed").scrollTop});
+const perFrame=fn=>{let q=0;return()=>{q||(q=requestAnimationFrame(()=>{q=0;fn()}))}};
+function paint(){const t=$("#ed"),h=$("#hl"),v=typeof NVG==="function"?NVG(t):t.value;patchHL(h,(window.FOLDED?NVH():hilite(v))+(v.endsWith("\n")?" ":""));document.documentElement.style.setProperty("--sbw",(t.offsetWidth-t.clientWidth)+"px");h.scrollTop=t.scrollTop;bmPaint();fPaint()}
+function patchHL(h,html){const t=document.createElement("template");t.innerHTML=html;
+  const a=[...h.childNodes],b=[...t.content.childNodes];let i=0,j=0;
+  while(i<a.length&&i<b.length&&a[i].isEqualNode(b[i]))i++;
+  while(j<a.length-i&&j<b.length-i&&a[a.length-1-j].isEqualNode(b[b.length-1-j]))j++;
+  const next=a[a.length-j]||null;for(let k=i;k<a.length-j;k++)a[k].remove();
+  const f=document.createDocumentFragment();for(let k=i;k<b.length-j;k++)f.appendChild(b[k]);h.insertBefore(f,next)}
+$("#ed").addEventListener("input",perFrame(paint));$("#ed").addEventListener("scroll",()=>{$("#hl").scrollTop=$("#ed").scrollTop});
 if(window.ResizeObserver)new ResizeObserver(paint).observe($("#ed"));
 const inBlk=(t,pos)=>(((window.FOLDED?DOC().slice(0,FULLPOS(pos)):t.value.slice(0,pos)).replace(/\\\$/g,"  ").match(/\$\$/g)||[]).length%2)===1;
 const put=s=>{if(!document.execCommand("insertText",false,s)){const t=$("#ed");t.setRangeText(s,t.selectionStart,t.selectionEnd,"end");t.dispatchEvent(new Event("input"))}};
@@ -2314,7 +2323,7 @@ let T;ed.addEventListener("focus",()=>{clearTimeout(T);pos();q.classList.add("on
 if(window.visualViewport){visualViewport.addEventListener("resize",pos);visualViewport.addEventListener("scroll",pos)}})();
 
 (function(){const ed=$("#ed");let w=-1;function f(){const x=ed.offsetWidth-ed.clientWidth;if(x!==w){w=x;document.documentElement.style.setProperty("--sbw",x+"px")}}
-["input","keyup","scroll"].forEach(n=>ed.addEventListener(n,f));addEventListener("resize",f);if(window.ResizeObserver)new ResizeObserver(f).observe(ed);setInterval(f,400);f()})();
+const fs=perFrame(f);["input","keyup","scroll"].forEach(n=>ed.addEventListener(n,fs));addEventListener("resize",f);if(window.ResizeObserver)new ResizeObserver(f).observe(ed);setInterval(f,400);f()})();
 
 (function(){const ed=$("#ed"),w=$("#edw"),ln=document.createElement("div"),li=document.createElement("div"),mir=document.createElement("div"),root=document.documentElement,NV=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value");
 window.NVG=t=>NV.get.call(t);ln.id="ln";ln.setAttribute("aria-hidden","true");ln.appendChild(li);w.appendChild(ln);document.body.appendChild(mir);
@@ -2374,14 +2383,18 @@ function band(){const[f,l]=sel();
  if(TP[l]===undefined){cb.style.display="none";return[f,l]}
  cb.style.display="block";cb.style.height=(TP[l]+HH[l]-TP[f])+"px";cb.style.transform="translateY("+(parseFloat(getComputedStyle(ed).paddingTop)+TP[f]-ed.scrollTop)+"px)";return[f,l]}
 function active(){const[f,l]=band();if(!on)return;const k=f+":"+l;if(k!==cl){cl=k;[...li.children].forEach((c,i)=>c.classList.toggle("on",i>=f&&i<=l))}}
+const HC=new Map();let HK="";
 function draw(f){root.classList.toggle("lnon",on);ln.style.display=on?"":"none";
  const dv=NV.get.call(ed),L=dv.split("\n"),full=FT!==null?FT:dv,N=full.split("\n").length,d=Math.max(2,String(N).length);const cs=getComputedStyle(ed);mir.style.cssText="position:fixed;left:-99999px;visibility:hidden;white-space:pre;font-family:"+cs.fontFamily+";font-size:"+cs.fontSize;mir.textContent="0".repeat(20);const cw=mir.getBoundingClientRect().width/20;mir.textContent="";root.style.setProperty("--lnw",Math.ceil(d*cw)+42+"px");
  {const av=ed.clientWidth-parseFloat(cs.paddingLeft)-20;if(av>cw*8){const px=Math.max(0,Math.round((av-(Math.floor(av/cw)*cw+cw/2))*100)/100);root.style.setProperty("--px",px+"px")}}
  const W=ed.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),k=dv.length+"|"+W+"|"+cs.fontSize+"|"+d+"|"+FS.size;
  li.style.paddingTop=cs.paddingTop;if(f||k!==sig){sig=k;R=regions((FT!==null?FT:dv).split("\n"));
   mir.style.cssText="position:fixed;left:-99999px;top:0;visibility:hidden;pointer-events:none;white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;letter-spacing:0;font-variant-ligatures:none;width:"+W+"px;font-family:"+cs.fontFamily+";font-size:"+cs.fontSize+";line-height:"+cs.lineHeight+";tab-size:"+cs.tabSize;
-  const fr=document.createDocumentFragment();L.forEach(l=>{const e=document.createElement("div");e.textContent=l||"\u200b";fr.appendChild(e)});mir.textContent="";mir.appendChild(fr);
-  const H=[...mir.children].map(c=>c.getBoundingClientRect().height);mir.textContent="";cl=-1;HH=H;{let t=0;TP=H.map(h=>{const r=t;t+=h;return r})}
+  const key=mir.style.cssText;if(key!==HK||HC.size>20000){HK=key;HC.clear()}
+   const miss=[...new Set(L)].filter(l=>!HC.has(l));
+   if(miss.length){const fr=document.createDocumentFragment();miss.forEach(l=>{const e=document.createElement("div");e.textContent=l||"\u200b";fr.appendChild(e)});mir.textContent="";mir.appendChild(fr);
+    [...mir.children].forEach((c,k)=>HC.set(miss[k],c.getBoundingClientRect().height));mir.textContent=""}
+   const H=L.map(l=>HC.get(l));cl=-1;HH=H;{let t=0;TP=H.map(h=>{const r=t;t+=h;return r})}
   const starts=new Set(R.map(x=>x[0]));
   if(on)li.innerHTML=H.map((h,i)=>{const o=OM?OM[i]:i,fk=FS.has(o)?"⮚":(starts.has(o)?"⮛":"");const rg=R.find(x=>x[0]===o),nn=FS.has(o)?FS.get(o)-o:rg?rg[1]-rg[0]:0;return '<div style="height:'+h+'px">'+(fk?'<i class="fk'+(fk==="⮚"?" cl":"")+'" data-l="'+o+'" data-tip="'+(fk==="⮚"?"Espandi ("+nn+" righe)":"Comprimi ("+nn+" righe)")+'">'+fk+"</i>":"")+(o+1)+"</div>"}).join("")}
  li.style.transform="translateY("+(-ed.scrollTop)+"px)";active()}
@@ -2396,7 +2409,7 @@ ed.addEventListener("keydown",e=>{if(FT===null||ed.selectionStart!==ed.selection
 chk.onchange=()=>{on=chk.checked;try{localStorage.setItem("an-ln",on?"1":"0")}catch(e){}draw(true)};
 $("#fc3").onclick=()=>{$("#mm").hidden=true;$("#fc1").click();FS=new Map(regions(DOC().split("\n")).filter(x=>!x[3]).reverse().map(x=>[x[0],x[1]]));applyFolds()};
 $("#fc4").onclick=()=>{$("#mm").hidden=true;$("#fc2").click();unfold();cur().folds=[];persist()};
-["input","keyup","click","focus"].forEach(n=>ed.addEventListener(n,()=>draw()));ed.addEventListener("scroll",sy);document.addEventListener("selectionchange",()=>{if(document.activeElement===ed)active()});["select","mouseup"].forEach(n=>ed.addEventListener(n,active));
+const drawSoon=perFrame(()=>draw());["input","keyup","click","focus"].forEach(n=>ed.addEventListener(n,drawSoon));ed.addEventListener("scroll",sy);document.addEventListener("selectionchange",()=>{if(document.activeElement===ed)active()});["select","mouseup"].forEach(n=>ed.addEventListener(n,active));
 if(window.ResizeObserver)new ResizeObserver(()=>draw()).observe(ed);setInterval(()=>draw(),400);draw(true)})();
 /* sezioni comprimibili nell'anteprima: un titolo nasconde ciò che segue fino al titolo di pari o più alto livello */
 (function(){const pv=$("#pv"),F=new Set();
@@ -2452,6 +2465,170 @@ document.addEventListener("keydown",e=>{if(e.target!==ed)return;const k=e.key.to
 document.addEventListener("click",()=>hist(),true);
 hist();
 })();
+</script>
+<style>
+.vr{font:13px/1.5 system-ui,sans-serif;font-weight:600}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--eq-ok:#2bff88;--eq-no:#ff4d5e;--eq-nd:#ffd60a}}
+:root[data-theme="dark"]{--eq-ok:#2bff88;--eq-no:#ff4d5e;--eq-nd:#ffd60a}
+#pv g[class^="eq-"] [data-c]{stroke-width:70px!important}
+#pv .mb{position:relative}
+.vbt{position:absolute;top:4px;right:4px;width:28px;height:28px;padding:4px;border:0;border-radius:6px;background:var(--panel);color:var(--mute,#888);opacity:0;cursor:pointer}
+.vbt svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
+.mb:hover .vbt,.vbt:focus-visible,.vbt[aria-pressed=true]{opacity:1}.vbt[aria-pressed=true]{color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
+@media (hover:none){.vbt{opacity:.8}}
+#pv g.eq-ok,#pv g.eq-no,#pv g.eq-nd{pointer-events:bounding-box}
+#pv g.eq-ok{fill:var(--eq-ok,#1a7f4b);stroke:var(--eq-ok,#1a7f4b)}#pv g.eq-no{fill:var(--eq-no,#d1343b);stroke:var(--eq-no,#d1343b);stroke-width:40}#pv g.eq-nd{fill:var(--eq-nd,#c98a00);stroke:var(--eq-nd,#c98a00)}
+.vr.ok{color:var(--eq-ok,#1a7f4b)}.vr.no{color:var(--eq-no,#d1343b)}.vr.nd{color:var(--eq-nd,#9a6b00)}</style>
+<script>
+/* Verifica numerica delle uguaglianze */
+const VF=(()=>{
+const SP=[.37,1.73,-.81,2.9,-2.3,.11,4.2],OP="([{",CL=")]}";
+function close(s,i){let d=0;for(;i<s.length;i++){if(OP.includes(s[i]))d++;else if(CL.includes(s[i])&&!--d)return i}throw Error("parentesi non bilanciate")}
+function top(s,re){let d=0;const out=[];let last=0;for(let i=0;i<s.length;i++){const c=s[i];if(OP.includes(c))d++;else if(CL.includes(c))d--;else if(!d){re.lastIndex=i;const m=re.exec(s);if(m){out.push(s.slice(last,i));i+=m[0].length-1;last=i+1}}}out.push(s.slice(last));return out}
+/* fine dell'operando: primo + o - di primo livello */
+function end(s){let d=0;for(let i=0;i<s.length;i++){const c=s[i];if(OP.includes(c))d++;else if(CL.includes(c)){if(!d--)return i}else if(!d&&i&&(c==="+"||c==="-")&&!/[\^_*\/(=]\s*$/.test(s.slice(0,i)))return i}return s.length}
+function operand(s){s=s.trim();if(/^[(\[]/.test(s)){const j=close(s,0);if(!/^\s*[\^_]/.test(s.slice(j+1)))return[s.slice(1,j),s.slice(j+1)]}const k=end(s);return[s.slice(0,k),s.slice(k)]}
+function arg(s){s=s.trim();if(s[0]==="{"){const j=close(s,0);return[s.slice(1,j),s.slice(j+1)]}const m=/^(-?\\[a-zA-Z]+|-?\w)/.exec(s);if(!m)throw Error("estremo non leggibile");return[m[0],s.slice(m[0].length)]}
+function limits(s){const L={};let m;while(m=/^\s*([_^])/.exec(s)){const r=arg(s.slice(m[0].length));L[m[1]]=r[0];s=r[1]}return[L._,L["^"],s]}
+/* tanh-sinh, anche con estremi infiniti o singolari; NaN se non converge */
+function quad(f,a,b){if(a===b)return 0;if(a>b)return-quad(f,b,a);
+ let g=f,l=a,r=b;
+ if(a===-Infinity&&b===Infinity){g=t=>f(t/(1-t*t))*(1+t*t)/(1-t*t)**2;l=-1;r=1}
+ else if(b===Infinity){g=t=>f(a+t/(1-t))/(1-t)**2;l=0;r=1}
+ else if(a===-Infinity){g=t=>f(b-(1-t)/t)/t**2;l=0;r=1}
+ const h=(r-l)/2;let prev=NaN;
+ for(const st of[1/8,1/16,1/32,1/64]){let S=0;for(let k=-Math.round(4/st);k<=4/st;k++){const t=k*st,u=Math.PI/2*Math.sinh(t),q=Math.exp(-2*Math.abs(u)),d=2*h*q/(1+q),x=u<0?l+d:r-d;if(x<=l||x>=r)continue;const y=g(x)*Math.PI/2*Math.cosh(t)/Math.cosh(u)**2;if(isFinite(y))S+=y;else if(d>1e-6*h)return NaN}
+  S*=st*h;if(Math.abs(S-prev)<1e-8*Math.max(1,Math.abs(S)))return S;prev=S}
+ return NaN}
+const diff=(f,x,n)=>{if(!n)return f(x);const h=n>1?4e-3:1e-3,g=t=>diff(f,t,n-1);return(8*(g(x+h)-g(x-h))-g(x+2*h)+g(x-2*h))/(12*h)};
+const VARS=["x","t","y","z","u"];
+const uses=(tex,n)=>new RegExp("(^|[^a-zA-Z\\\\]|\\\\[,;]|d)"+n+"(?![a-zA-Z])").test(tex);
+const mainVar=tex=>VARS.find(n=>uses(tex,n))||"x";
+/* assegna una variabile e ricalcola quelle che ne dipendono per sostituzione */
+function set(e,n,val,seen=[]){let o=Object.assign({},e,{[n]:val});for(const[k,q]of Object.entries(e.__subs||{}))if(q.from===n&&!seen.includes(k))o=set(o,k,q.f(o),[...seen,n]);return o}
+const root=(subs,n)=>{const seen=[];while(subs[n]&&!seen.includes(n)){seen.push(n);n=subs[n].from}return n};
+/* limite della successione y(1), y(2), ... di punti sempre più vicini a destinazione; ±Infinity se diverge, NaN se non si stabilizza */
+function converge(y){
+ const Y=[];for(let k=1;k<=9;k++){const q=y(k);if(Number.isNaN(q))continue;if(!isFinite(q))return Y.length&&Math.sign(Y[Y.length-1])===Math.sign(q)?q:NaN;Y.push(q)}
+ if(Y.length<3)return NaN;
+ const d=Y.slice(1).map((q,i)=>q-Y[i]),T=Y.slice(1,7),D=d.slice(1,6);
+ if(T.every((q,i)=>!i||(q*T[0]>0&&Math.abs(q)>Math.abs(T[i-1])))&&D.every((q,i)=>Math.abs(q)>=.6*Math.abs(d[i]))&&Math.abs(T[T.length-1]-T[0])>1)return Math.sign(T[0])*Infinity;
+ let best=Infinity,at=0;for(let i=0;i<d.length;i++){const q=Math.abs(d[i]);if(q<=best){best=q;at=i}else if(q>10*best&&best<1e-3*Math.max(1,Math.abs(Y[at])))break}
+ let v=Y[at+1];if(best>1e-4*Math.max(1,Math.abs(v)))return NaN;
+ if(at){const a=d[at-1],b=d[at],r=b/a;if(Math.abs(r)<.9)v+=b*r/(1-r)}
+ return v}
+/* una espressione TeX -> funzione(env) */
+function comp(tex,defs,info){
+ const ph=[];let s=tex;
+ const put=(f,rest,head)=>head+"\\PH{"+(ph.push(f)-1)+"}"+rest;
+ const sub=t=>comp(t,defs,info);
+ let m;
+ for(let n=0;n<12;n++){
+  const found=[/\\lim(?![a-z])/,/\\int(?![a-z])/,/\\[dt]?frac\s*\{\s*d(?:\^\{?(\d)\}?)?\s*([^{}]*(?:\{[^{}]*\}[^{}]*)*?)\}\s*\{\s*d\s*([a-z])(?:\^\{?\d\}?)?\s*\}/,/\bD\s*(?=[(\[])/,/[\[(]/g].map((re,i)=>{if(i<4){const r=re.exec(s);return r&&{i,r,at:r.index}}let r;while(r=re.exec(s)){const j=close(s,r.index),q=/^\s*('+|[_^](?=.*))/.exec(s.slice(j+1));if(q&&(q[1][0]==="'"||(s[r.index]==="["&&/^\s*(_|\^\s*(\{[^{}]*\}|\w)\s*_)/.test(s.slice(j+1)))))return{i,r,at:r.index,j}}return null}).filter(Boolean).sort((a,b)=>a.at-b.at)[0];
+  if(!found)break;
+  const{i,r,at}=found,head=s.slice(0,at),after=s.slice(at+r[0].length);
+  if(i===0){m=/^\s*_\s*/.exec(after);if(!m)throw Error("limite senza variabile");const[c,rest]=arg(after.slice(m[0].length));const q=/^\s*([a-z])\s*\\(?:to|rightarrow|longrightarrow)\s*(.+?)(\^\s*\{?\s*([+-])\s*\}?)?\s*$/.exec(c);if(!q)throw Error("limite non leggibile");
+   const v=q[1],A=sub(q[2]);let[body,tail]=operand(rest);
+   /* i termini successivi che contengono la variabile fanno parte del limite */
+   while(/^\s*[+-]/.test(tail)){const k=end(tail),t=tail.slice(0,k);if(!uses(t,v)||/\\lim/.test(t))break;body+=t;tail=tail.slice(k)}
+   const F=sub(body),side=q[4],int=/^[nkm]$/.test(v);info.lim=1;(info.limv=info.limv||[]).push(v);
+   s=put(e=>{const a=A(e),seq=sg=>converge(k=>F(set(e,v,isFinite(a)?a+sg*10**-k:Math.sign(a)*(10**k+(int?k%2:0)))));
+     if(side||!isFinite(a))return seq(side==="-"?-1:1);const r=seq(1),l=seq(-1);
+     if(r===l)return r;if(Number.isNaN(l)&&Number.isNaN(F(set(e,v,a-1e-3))))return r;if(Number.isNaN(r)&&Number.isNaN(F(set(e,v,a+1e-3))))return l;
+     if(isFinite(r-l)&&Math.abs(r-l)<=1e-4*Math.max(1,Math.abs(r)))return(r+l)/2;
+     if(!Number.isNaN(r)&&!Number.isNaN(l))info.msg="limite destro ("+fmt(r)+") e sinistro ("+fmt(l)+") diversi";return NaN},tail,head)}
+  else if(i===1){const[lo,hi,rest]=limits(after);let d=0,depth=0,k=0,v=null,len=0;
+   for(;k<rest.length;k++){const c=rest[k];if(OP.includes(c))d++;else if(CL.includes(c))d--;else if(rest.startsWith("\\int",k))depth++;else if(!d){const q=/^(?:\\mathrm\s*\{\s*d\s*\}|d)\s*([a-z])(?![a-zA-Z])/.exec(rest.slice(k));if(q&&!/\\[a-zA-Z]*$/.test(rest.slice(0,k))){if(depth){depth--;k+=q[0].length-1}else{v=q[1];len=q[0].length;break}}}}
+   if(!v)throw Error("manca il differenziale");
+   const F=sub(rest.slice(0,k).trim()||"1"),tail=rest.slice(k+len);
+   if(lo!==undefined&&hi!==undefined){const A=sub(lo),B=sub(hi);info.num=1;s=put(e=>quad(t=>F(set(e,v,t)),A(e),B(e)),tail,head)}
+   else{(info.anti=info.anti||[]).push(v);s=put(e=>quad(t=>F(set(e,v,t)),e.__base[v],e[v]),tail,head)}}
+  else if(i===2){const v=r[3],ord=+(r[1]||1);let body=r[2].trim().replace(/^\^\{?\d\}?/,""),tail=after;if(!body)[body,tail]=operand(after);const F=sub(body);info.num=1;s=put(e=>diff(t=>F(set(e,v,t)),e[v],ord),tail,head)}
+  else if(i===3){const[body,tail]=operand(after),F=sub(body),w=mainVar(body);info.num=1;s=put(e=>diff(t=>F(set(e,w,t)),e[w],1),tail,head)}
+  else{const j=found.j,F=sub(s.slice(at+1,j)),w=mainVar(s.slice(at+1,j)),q=/^\s*('+)/.exec(s.slice(j+1));info.num=1;
+   if(q)s=put(e=>diff(t=>F(set(e,w,t)),e[w],q[1].length),s.slice(j+1+q[0].length),head);
+   else{const[lo,hi,tail]=limits(s.slice(j+1)),A=sub(lo.replace(/^\s*[a-z]\s*=/,"")),B=sub(hi.replace(/^\s*[a-z]\s*=/,""));s=put(e=>F(set(e,w,B(e)))-F(set(e,w,A(e))),tail,head)}}
+ }
+ s=s.replace(/(^|[^a-zA-Z\\]|\\cdot\s*)d\s*([xtyzu])(?![a-zA-Z])/g,(q,h,n)=>{info.dif.push(n);return put(e=>{const r=root(e.__subs,n);return diff(t=>set(e,r,t)[n],e[r],1)},"",h+" ")});
+ s=s.trim();const inf=/^([+-])?\s*\\infty$/.exec(s);if(inf)return()=>inf[1]==="-"?-Infinity:Infinity;
+ const node=math.parse(parseTeX(s)).transform(n=>{if(!n.isFunctionNode)return n;const nm=n.fn.name;if(nm in math||/^D__/.test(nm)||/^[fghFG]$/.test(nm)||defs[nm]&&!VARS.includes(nm))return n;return new math.OperatorNode("*","multiply",[new math.SymbolNode(nm),n.args[0]])});
+ const vars=[],fns=[];node.traverse((n,p,par)=>{if(n.isFunctionNode){if(!(n.fn.name in math))fns.push(n.fn.name)}else if(n.isSymbolNode&&!(par&&par.isFunctionNode&&p==="fn")&&!/^(e|pi|PH__\d+)$/.test(n.name))vars.push(n.name)});
+ for(const f of fns){const q=/^(?:D__(\d+)__)?(.+)$/.exec(f);if(!defs[q[2]])throw Error("la funzione "+q[2]+" non è definita")}
+ vars.forEach(v=>info.vars.add(v));const code=node.compile();
+ return e=>{const sc=Object.assign({},e);for(const f of fns){const q=/^(?:D__(\d+)__)?(.+)$/.exec(f);const d=defs[q[2]];sc[f]=x=>diff(t=>d.f(set(e,d.v,t)),x,+(q[1]||0))}
+  ph.forEach((f,i)=>sc["PH__"+i]=f(e));try{const y=code.evaluate(sc);return typeof y==="number"?y:NaN}catch(_){return NaN}}}
+const fmt=v=>String(+v.toPrecision(5)).replace(".",",").replace("Infinity","∞");
+function link(L,R,defs,approx,subs){
+ const info={vars:new Set(["x"]),dif:[]},A=comp(L,defs,info),nl=info.dif.length,B=comp(R,defs,info),anti=info.anti||[];
+ if(!nl!==!(info.dif.length-nl))return{s:2,m:"il differenziale compare in un solo membro"};
+ /* sostituzioni che toccano le variabili di questo passaggio */
+ const used=new Set([...info.vars,...anti,...info.dif].filter(n=>uses(L+" "+R,n))),on={};
+ for(let n of used){const seen=[];while(subs[n]&&!seen.includes(n)){seen.push(n);on[n]=subs[n];n=subs[n].from;used.add(n)}}
+ let w=null;if(anti.length){const r=[...new Set(anti.map(n=>root(on,n)))];if(r.length>1)return{s:2,m:"variabili diverse ("+r.join(", ")+"): dichiara la sostituzione, per esempio t = x^2"};w=r[0]}
+ const subbed=Object.keys(on).length,pts=subbed?[.37,1.2,.81,.11,1.41,.62,.93]:SP;
+ const tol=approx?1e-2:info.lim?1e-4:(info.num||w||info.dif.length)?1e-5:1e-9;let ok=0;
+ for(let i=0;i<pts.length;i++){let e={__subs:on},k=0;const shift={x:0,t:2,y:4,z:1,u:5};
+  new Set([...info.vars,...VARS]).forEach(n=>e[n]=n in shift?pts[(i+shift[n])%pts.length]:/^[nkm]$/.test(n)?2+(i+k++)%4:.53+((i*.77+(k++)*1.31)%2));
+  if(subbed&&Object.values(on).some(q=>q.from!=="x"&&on.x)){const r=root(on,"x");e[r]*=i%2?-1:1}
+  for(const n of new Set(Object.values(on).map(q=>q.from)))if(!on[n])e=set(e,n,e[n]);
+  const at=(F,t)=>{const o=set(e,w,t);o.__base=e;return F(o)};
+  let a,b;if(w){a=diff(t=>at(A,t),e[w],1);b=diff(t=>at(B,t),e[w],1)}else{a=A(e);b=B(e)}
+  if(a===b&&!isNaN(a)){ok++;continue}
+  if(Number.isNaN(a)||Number.isNaN(b))continue;
+  if((!isFinite(a)||!isFinite(b))&&!info.lim)continue;
+  if(!isFinite(a)||!isFinite(b)||Math.abs(a-b)>tol*Math.max(1,Math.abs(a),Math.abs(b))){const u=[...info.vars].filter(n=>uses(L+" "+R,n)&&!(info.limv||[]).includes(n));
+   return{s:0,m:"non coincidono"+(u.length?" per "+u.map(n=>n+" = "+fmt(e[n])).join(", "):"")+(w?" (derivate: ":" (")+fmt(a)+" contro "+fmt(b)+")"}}
+  ok++}
+ return ok?{s:1}:{s:2,m:info.msg||"nessun valore calcolabile (divergente o fuori dominio?)"}}
+/* "t = x^2" oppure "x = \\sin t": dichiarazione di un cambio di variabile */
+function declare(T,defs,subs){
+ const f=/^([fghFG])\s*\(\s*([xtyzu])\s*\)$/.exec(T[0]);
+ const sv=!f&&/^[xtyzu]$/.test(T[0])&&T[0];
+ if(!T[1]||!(f||sv))return null;
+ const from=f?f[2]:VARS.find(n=>n!==sv&&uses(T[1],n));
+ if(!from||(sv&&(uses(T[1],sv)||/\\int/.test(T[1]))))return null;
+ try{const F=comp(T[1],defs,{vars:new Set,dif:[]});
+  if(f){defs[f[1]]={f:F,v:from};return"definizione di "+f[1]}
+  if(root(subs,from)===sv)delete subs[from];
+  subs[sv]={from,f:F};if(from==="x")defs[sv]={f:F,v:"x"};return"sostituzione "+sv+" in funzione di "+from}
+ catch(e){return null}}
+function block(tex,defs,subs={},only=false){
+ let t=tex.replace(/(^|[^\\])%.*$/gm,"$1").replace(/\\(begin|end)\s*\{(aligned|align\*?|gathered|equation\*?|split)\}/g,"\n");
+ if(/\\begin\s*\{/.test(t))return[{s:2,m:"sistemi e matrici non sono verificabili"}];
+ t=t.replace(/\\left\s*\./g,"[").replace(/\\right\s*\|/g,"]").replace(/\\(left|right|[bB]igg?[lr]?|displaystyle|limits)(?![a-zA-Z])/g,"").replace(/\\[,;:!]/g," ").replace(/&/g,"").replace(/\\[dt]frac/g,"\\frac").replace(/\\mathrm\s*\{\s*d\s*\}/g,"d").replace(/\\frac\s*\{\s*d\s*([a-z])\s*\}\s*(\{(?:[^{}]|\{[^{}]*\})*\})/g,(m,v,d)=>v&&!/^\{\s*d/.test(d)?"\\frac{1}{"+d.slice(1,-1)+"} d"+v:m);
+ const rows=[];for(const r of t.split(/\\\\(?:\[[^\]]*\])?|\n/).map(x=>x.trim()).filter(Boolean)){const p=rows.length-1;if(p>=0&&(/^([=+\-]|\\approx|\\simeq|\\cdot)/.test(r)||/[=+\-]$/.test(rows[p])))rows[p]+=" "+r;else rows.push(r)}
+ const chains=rows.flatMap(r=>top(r,/\\(Longrightarrow|Rightarrow|implies|iff|Leftrightarrow|qquad|quad)(?![a-zA-Z])|[,;]/y)).map(x=>x.trim().replace(/[.]$/,"")).map(x=>/^[(\[]/.test(x)&&close(x,0)===x.length-1?x.slice(1,-1).trim():x).filter(x=>/=|\\approx|\\simeq/.test(x));
+ const out=[];chains.forEach((c,ci)=>{
+  const ap=/\\approx|\\simeq/.test(c),T=top(c,/=|\\approx(?![a-z])|\\simeq(?![a-z])/y).map(x=>x.trim()),ops=[];c.replace(/=|\\approx|\\simeq/g,o=>ops.push(o));
+  let k=0;const d=declare(T,defs,subs);if(d){out.push({r:ci,n:1,s:3,m:d});k=1}
+  for(;!only&&k<T.length-1;k++){let q;try{q=/\\(le|ge|leq|geq|neq|sim|to)(?![a-z])|[<>]/.test(T[k]+T[k+1])&&!/\\lim/.test(T[k]+T[k+1])?{s:2,m:"disuguaglianze non verificate"}:link(T[k]||"?",T[k+1]||"?",defs,ap,subs)}catch(e){q={s:2,m:e.message}}out.push(Object.assign({r:ci,n:k+1},q))}});
+ return out}
+return{block}})();
+let VFSRC=null;
+function vfOff(){const on=[...document.querySelectorAll("#pv [data-tex]")].filter(e=>e._vf);if(!on.length)return;on.forEach(e=>e._vf=false);VER()}
+document.querySelector("#ed").addEventListener("input",vfOff);
+const VICON='<svg viewBox="0 0 24 24"><path d="M4 8h9M4 13h9M14.5 17l2.5 2.5 4.5-6"/></svg>';
+/* segni = e ≈ del render, esclusi quelli in pedice/apice, nell'ordine del sorgente */
+function eqGlyphs(el){return[...el.querySelectorAll('g[data-mml-node="mo"]')].filter(g=>{if(!g.querySelector('[data-c="3D"],[data-c="2248"],[data-c="2243"]'))return false;for(let n=g;n&&n.tagName!=="svg";n=n.parentNode)if(/scale\(0\./.test(n.getAttribute("transform")||""))return false;return true})}
+function VER(){const pv=document.querySelector("#pv");
+ pv.querySelectorAll(".vr").forEach(e=>e.remove());
+ pv.querySelectorAll(".eq-ok,.eq-no,.eq-nd").forEach(g=>{g.classList.remove("eq-ok","eq-no","eq-nd");g.querySelector(":scope>title")?.remove()});
+ const all=[...pv.querySelectorAll("[data-tex]")],HAS=/=|\\approx|\\simeq/;
+ /* modifiche senza evento input (formattazione, annulla...) o cambio nota */
+ const n=cur();if(VFSRC&&(VFSRC.id!==n.id||VFSRC.text!==n.content)){all.forEach(e=>e._vf=false);VFSRC=null}
+ all.forEach(el=>{if(!el.classList.contains("mb"))return;let bt=el.querySelector(":scope>.vbt");
+  if(!bt){if(!HAS.test(el.dataset.tex))return;bt=document.createElement("button");bt.className="vbt";bt.innerHTML=VICON;el.appendChild(bt)}
+  const t=el._vf?"Spegni la verifica":"Verifica le uguaglianze";bt.dataset.tip=t;bt.setAttribute("aria-label",t);bt.setAttribute("aria-pressed",!!el._vf)});
+ let last=-1;all.forEach((e,i)=>{if(e._vf)last=i});if(last<0||!window.math)return;
+ const defs={},subs={};
+ all.slice(0,last+1).forEach(el=>{const tex=el.dataset.tex;if(!HAS.test(tex))return;const R=VF.block(tex,defs,subs,!el._vf);if(!el._vf||!R.length)return;
+  const G=eqGlyphs(el),tip=q=>q.s===1?"Uguaglianza corretta":q.s===3?q.m:(q.s?"Non verificata: ":"Errore: ")+q.m;
+  if(G.length===R.length){R.forEach((q,i)=>{if(q.s===3)return;G[i].classList.add(["eq-no","eq-ok","eq-nd"][q.s]);const t=document.createElementNS("http://www.w3.org/2000/svg","title");t.textContent=tip(q);G[i].prepend(t)});return}
+  /* segni non abbinabili alle uguaglianze: ripiego su un indicatore testuale */
+  const box=document.createElement("span"),bad=R.some(q=>q.s===0),unk=R.some(q=>q.s===2);box.className="vr "+(bad?"no":unk?"nd":"ok");box.textContent=bad?" ✗":unk?" ?":" ✓";box.title=R.map(tip).join("\n");el.appendChild(box)})}
+document.querySelector("#pv").addEventListener("click",e=>{
+ const bt=e.target.closest(".vbt"),el=bt?bt.parentNode:e.altKey&&e.target.closest(".m[data-tex]");if(!el)return;
+ e.stopPropagation();e.preventDefault();el._vf=!el._vf;const n=cur();VFSRC={id:n.id,text:n.content};VER()},true);
+VER();
 </script>
 </body>
 </html>
